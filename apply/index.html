@@ -259,8 +259,8 @@ footer .links a{color:var(--navy);font-weight:600}
    ------------------------------------------------------------------ */
 var ENDPOINT     = 'https://script.google.com/macros/s/AKfycbwH67LgjbbzMV72squoYaq1hYkfwfU0GHKu49M6D6WouMs4qgR3I2fJSCkbGxmQyIyR_g/exec';
 var LEAD_SECRET  = 'dba-Lr7qWm2Zt9Xc4Kp';
-var GADS_ID      = 'AW-703146135';
-var GADS_SEND_TO = 'AW-703146135/47aWCK_qoswdEJfRpM8C';
+var GADS_ID      = '';   // Google Ads conversion now handled in the media buyer's GTM (GTM-NCMDPTJZ)
+var GADS_SEND_TO = '';
 
 var STATES = ['AL','AK','AZ','AR','CA','CO','CT','DE','DC','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'];
 var FLOW = ['age','work','benefits','attorney','doctor','duration','contact'];
@@ -283,11 +283,13 @@ var source = (function(){
 var LIVE = !!ENDPOINT;
 if (!LIVE) { document.getElementById('previewBar').hidden = false; }
 else {
-  var g = document.createElement('script'); g.async = true;
-  g.src = 'https://www.googletagmanager.com/gtag/js?id=' + GADS_ID; document.head.appendChild(g);
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = function(){ dataLayer.push(arguments); };
-  gtag('js', new Date()); gtag('config', GADS_ID);
+  if (GADS_ID) {
+    var g = document.createElement('script'); g.async = true;
+    g.src = 'https://www.googletagmanager.com/gtag/js?id=' + GADS_ID; document.head.appendChild(g);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){ dataLayer.push(arguments); };
+    gtag('js', new Date()); gtag('config', GADS_ID);
+  }
 }
 
 var stSel = document.getElementById('st');

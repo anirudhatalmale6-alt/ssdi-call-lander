@@ -336,8 +336,8 @@ footer .flinks a{color:#fff;font-weight:600}
 var PREVIEW       = false;
 var ENDPOINT      = 'https://script.google.com/macros/s/AKfycbwH67LgjbbzMV72squoYaq1hYkfwfU0GHKu49M6D6WouMs4qgR3I2fJSCkbGxmQyIyR_g/exec';
 var LEAD_SECRET   = 'dba-Lr7qWm2Zt9Xc4Kp';
-var GADS_ID       = 'AW-703146135';
-var GADS_SEND_TO  = 'AW-703146135/47aWCK_qoswdEJfRpM8C';
+var GADS_ID       = '';   // Google Ads conversion now handled in the media buyer's GTM (GTM-NCMDPTJZ)
+var GADS_SEND_TO  = '';
 var PHONE_DISPLAY = '';
 var PHONE_DIAL    = '';
 
@@ -357,11 +357,13 @@ var source = (function(){
 if (PREVIEW) { document.getElementById('previewBar').hidden = false; }
 else {
   document.getElementById('robots').setAttribute('content', 'index,follow');
-  var g = document.createElement('script'); g.async = true;
-  g.src = 'https://www.googletagmanager.com/gtag/js?id=' + GADS_ID; document.head.appendChild(g);
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = function(){ dataLayer.push(arguments); };
-  gtag('js', new Date()); gtag('config', GADS_ID);
+  if (GADS_ID) {
+    var g = document.createElement('script'); g.async = true;
+    g.src = 'https://www.googletagmanager.com/gtag/js?id=' + GADS_ID; document.head.appendChild(g);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){ dataLayer.push(arguments); };
+    gtag('js', new Date()); gtag('config', GADS_ID);
+  }
 }
 if (PHONE_DIAL) {
   ['heroCall','bandCall'].forEach(function(id){
