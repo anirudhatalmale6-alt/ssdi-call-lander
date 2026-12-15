@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- Media buyer's Google tag (GTM-NCMDPTJZ) -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NCMDPTJZ"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Disability Benefit Advocate — Free Disability Claim Review</title>
@@ -350,6 +357,8 @@ document.getElementById('leadForm').addEventListener('submit', function(e){
   function finish(ok){
     if (finished) return; finished = true;
     if (ok && GADS_SEND_TO && window.gtag) gtag('event', 'conversion', {send_to: GADS_SEND_TO});
+    /* For the media buyer's tag: one event per qualified lead. */
+    if (ok) { window.dataLayer = window.dataLayer || []; dataLayer.push({event: 'ssdi_lead_submitted', lead_form: 'apply'}); }
     go('done');
   }
   var t = setTimeout(function(){ finish(true); }, 9000);

@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- Media buyer's Google tag (GTM-NCMDPTJZ) -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NCMDPTJZ"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Disability Benefit Advocate — Free Phone Consultation</title>
@@ -428,5 +435,12 @@ numEl.addEventListener('click', trackCall);
 if(typeof rcaTrackStart === 'function'){ rcaTrackStart(); }
 </script>
 
+<script>
+/* For the media buyer's tag: one event each time someone taps a call button. */
+document.addEventListener('click', function(e){
+  var a = e.target.closest && e.target.closest('a[href^="tel:"]');
+  if (a) { window.dataLayer = window.dataLayer || []; dataLayer.push({event: 'ssdi_call_click'}); }
+});
+</script>
 </body>
 </html>
