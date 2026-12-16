@@ -261,6 +261,7 @@ var ENDPOINT     = 'https://script.google.com/macros/s/AKfycbwH67LgjbbzMV72squoY
 var LEAD_SECRET  = 'dba-Lr7qWm2Zt9Xc4Kp';
 var GADS_ID      = '';   // Google Ads conversion now handled in the media buyer's GTM (GTM-NCMDPTJZ)
 var GADS_SEND_TO = '';
+var META_PIXEL_ID = '';   // Meta Pixel / Dataset ID, e.g. '1234567890123456'. Empty = off.
 
 var STATES = ['AL','AK','AZ','AR','CA','CO','CT','DE','DC','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'];
 var FLOW = ['age','work','benefits','attorney','doctor','duration','contact'];
@@ -275,6 +276,8 @@ var source = (function(){
   try { out = JSON.parse(sessionStorage.getItem('dba_src') || '{}') || {}; } catch(e){}
   var p = new URLSearchParams(location.search);
   SRC_KEYS.forEach(function(k){ if (p.get(k)) out[k] = p.get(k).slice(0, 200); });
+  /* Meta click ID in the format the Conversions API wants, stamped at landing time. */
+  if (p.get('fbclid')) out.fbc = 'fb.1.' + Date.now() + '.' + p.get('fbclid').slice(0, 200);
   if (!out.landing_url){ out.landing_url = location.href.slice(0, 500); out.referrer = (document.referrer || '').slice(0, 300); }
   try { sessionStorage.setItem('dba_src', JSON.stringify(out)); } catch(e){}
   return out;
@@ -290,6 +293,25 @@ else {
     window.gtag = function(){ dataLayer.push(arguments); };
     gtag('js', new Date()); gtag('config', GADS_ID);
   }
+  metaInit();
+}
+
+/* Meta Pixel (browser side). The same event ID goes to the sheet script,
+   which sends the Lead again through the Conversions API, so Meta counts it
+   once. Empty META_PIXEL_ID = nothing loads. */
+function metaInit(){
+  if (!META_PIXEL_ID) return;
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+  n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+  n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+  t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+  document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', META_PIXEL_ID);
+  fbq('track', 'PageView');
+}
+function cookie(name){
+  var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+  return m ? decodeURIComponent(m[1]) : '';
 }
 
 var stSel = document.getElementById('st');
@@ -352,6 +374,10 @@ document.getElementById('leadForm').addEventListener('submit', function(e){
   fd.set('trustedform', (document.querySelector('[name="xxTrustedFormCertUrl"]') || {}).value || '');
   Object.keys(source).forEach(function(k){ fd.set('src_' + k, source[k]); });
   fd.set('page_url', location.href.slice(0, 500));
+  var metaEventId = 'lead-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+  fd.set('meta_event_id', metaEventId);
+  fd.set('fbc', cookie('_fbc') || source.fbc || '');
+  fd.set('fbp', cookie('_fbp'));
   fd.set('user_agent', navigator.userAgent.slice(0, 300));
 
   /* Time-boxed: a slow network must never leave the visitor on "Sending…". */
@@ -361,6 +387,7 @@ document.getElementById('leadForm').addEventListener('submit', function(e){
     if (ok && GADS_SEND_TO && window.gtag) gtag('event', 'conversion', {send_to: GADS_SEND_TO});
     /* For the media buyer's tag: one event per qualified lead. */
     if (ok) { window.dataLayer = window.dataLayer || []; dataLayer.push({event: 'ssdi_lead_submitted', lead_form: 'apply'}); }
+    if (ok && window.fbq && META_PIXEL_ID) fbq('track', 'Lead', {}, {eventID: metaEventId});
     go('done');
   }
   var t = setTimeout(function(){ finish(true); }, 9000);

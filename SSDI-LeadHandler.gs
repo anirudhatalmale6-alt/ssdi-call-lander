@@ -5,6 +5,7 @@
  *   1. Writes every lead to the "Leads" sheet        (always, first)
  *   2. Emails your team a readable copy             (optional)
  *   3. Tells Everflow the click became a lead        (optional)
+ *   4. Sends the Lead to Meta's Conversions API     (optional)
  *
  * The lead is saved to the sheet BEFORE anything goes over the network, so
  * an email or Everflow problem can never lose a lead.
@@ -36,6 +37,20 @@ var LEAD_SECRET  = 'dba-Lr7qWm2Zt9Xc4Kp';    // must match the page
    Everflow link (the page saw _ef_transaction_id). */
 var EF_POSTBACK_URL = '';
 
+/* Meta Conversions API (server side). Fill in the Pixel / Dataset ID here.
+   The ACCESS TOKEN does not go in this file: in the Apps Script editor open
+   Project Settings (gear icon) -> Script Properties -> Add script property,
+   Property: META_CAPI_TOKEN   Value: the token from Events Manager.
+   While testing, also add META_TEST_CODE with the code shown in Events
+   Manager -> Test events, and delete it again when you are done.
+   Leave META_PIXEL_ID '' to switch this off. */
+var META_PIXEL_ID   = '';
+var META_API        = 'https://graph.facebook.com/v27.0/';
+/* Hashed email/phone improve Meta's matching, but this is a health-related
+   offer and Meta's rules forbid sending health information. Keep false unless
+   your compliance person has approved it. Nothing from the 6 answers is ever sent. */
+var META_SEND_HASHED_CONTACT = false;
+
 var COLUMNS = [
   ['Timestamp',          function(p){ return new Date(); }],
   ['First Name',         'first_name'],
@@ -66,7 +81,13 @@ var COLUMNS = [
   ['Consent At',         'consent_at'],
   ['Landing URL',        'src_landing_url'],
   ['Referrer',           'src_referrer'],
-  ['Browser',            'user_agent']
+  ['Browser',            'user_agent'],
+  /* added Dec 2026; new columns always go at the END so older rows stay aligned */
+  ['Medium',             'src_utm_medium'],
+  ['Keyword',            'src_utm_term'],
+  ['FBCLID',             'src_fbclid'],
+  ['Meta Event ID',      'meta_event_id'],
+  ['Meta CAPI',          function(p){ return ''; }]
 ];
 
 function doPost(e) {
@@ -97,7 +118,58 @@ function doPost(e) {
     sheet.getRange(rowNum, colOf_('Everflow Postback')).setValue(result);
   }
 
+  if (META_PIXEL_ID) {
+    var metaResult;
+    try { metaResult = metaLead_(p); } catch (err3) { metaResult = 'failed: ' + String(err3).slice(0, 120); }
+    sheet.getRange(rowNum, colOf_('Meta CAPI')).setValue(metaResult);
+  }
+
   return json_({ ok: true });
+}
+
+/* One "Lead" event to Meta. Same event_id as the browser pixel, so Meta
+   de-duplicates the two. No answers, no condition, no name. */
+function metaLead_(p) {
+  var props = PropertiesService.getScriptProperties();
+  var token = props.getProperty('META_CAPI_TOKEN');
+  if (!token) return 'skipped: no META_CAPI_TOKEN in Script Properties';
+
+  var user = { client_user_agent: String(p.user_agent || '').slice(0, 400) };
+  if (p.fbc) user.fbc = String(p.fbc);
+  if (p.fbp) user.fbp = String(p.fbp);
+  if (META_SEND_HASHED_CONTACT) {
+    var em = String(p.email || '').trim().toLowerCase();
+    var ph = String(p.phone || '').replace(/\D/g, '');
+    if (ph.length === 10) ph = '1' + ph;
+    if (em) user.em = [sha256_(em)];
+    if (ph) user.ph = [sha256_(ph)];
+    user.country = [sha256_('us')];
+  }
+
+  var body = {
+    data: [{
+      event_name: 'Lead',
+      event_time: Math.floor(Date.now() / 1000),
+      event_id: String(p.meta_event_id || ''),
+      action_source: 'website',
+      event_source_url: String(p.page_url || '').slice(0, 500),
+      user_data: user
+    }]
+  };
+  var testCode = props.getProperty('META_TEST_CODE');
+  if (testCode) body.test_event_code = testCode;
+
+  var r = UrlFetchApp.fetch(META_API + META_PIXEL_ID + '/events?access_token=' + encodeURIComponent(token), {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true
+  });
+  var code = r.getResponseCode();
+  if (code === 200) return 'sent' + (testCode ? ' (test)' : '');
+  return 'error ' + code + ': ' + r.getContentText().slice(0, 150);
+}
+
+function sha256_(v) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, v, Utilities.Charset.UTF_8)
+    .map(function(b){ return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
 }
 
 function notify_(p) {
@@ -125,6 +197,11 @@ function sheet_() {
   if (sh.getLastRow() === 0) {
     sh.appendRow(COLUMNS.map(function(c){ return c[0]; }));
     sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < COLUMNS.length) {
+    /* An older sheet: add the headers for any new columns at the end. */
+    var from = sh.getLastColumn() + 1;
+    sh.getRange(1, from, 1, COLUMNS.length - from + 1)
+      .setValues([COLUMNS.slice(from - 1).map(function(c){ return c[0]; })]);
   }
   return sh;
 }
